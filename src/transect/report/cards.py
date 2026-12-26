@@ -30,6 +30,8 @@ _LANE_LABEL_WIDTH = 90
 _LANE_STEP = 20
 _LANE_TOP = 34
 
+NO_ROWS = Markup('<p class="meta">No rows for this transcript.</p>')
+
 _tpl: Any = jinja_env().get_template("cards.html.j2").module
 
 
@@ -143,6 +145,8 @@ def matrix(block: b.Matrix, frame: pd.DataFrame) -> Markup:
     """A row-by-column table of a number, shaded by its share of the largest.
 
     A pair with no row in the frame, or no value, is blank, never zero."""
+    if not len(frame):
+        return NO_ROWS
     names = list(dict.fromkeys([*frame[block.row], *frame[block.column]]))
     cells = {(r[block.row], r[block.column]): r for _, r in frame.iterrows()}
     values = pd.to_numeric(frame[block.value]).dropna()

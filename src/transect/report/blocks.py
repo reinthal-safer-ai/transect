@@ -229,11 +229,12 @@ def validate_section(
         elif isinstance(block, SpanLanes):
             for column in (block.start, block.end, block.label):
                 _need(frame, column, where)
+        elif isinstance(block, (Cards, Timeline, Matrix, Table)) and not len(frame):
+            continue  # a scan with nothing to report gives a frame with no columns
         elif isinstance(block, Cards):
-            # a scan with nothing to report gives a frame with no columns
-            for column in block.columns() if len(frame) else []:
+            for column in block.columns():
                 _need(frame, column, where)
-        elif isinstance(block, Timeline) and len(frame):
+        elif isinstance(block, Timeline):
             for name in (block.lane, block.at, block.label, block.color, block.key):
                 if name:
                     _need(frame, name, where)

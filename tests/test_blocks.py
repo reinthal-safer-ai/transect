@@ -173,6 +173,17 @@ def test_cards_say_so_when_there_is_nothing_to_show():
     assert "No moments." in html
 
 
+@pytest.mark.parametrize(
+    "block",
+    [Matrix(row="a", column="b", value="n"), Table(columns=["a", "b"])],
+    ids=["matrix", "table"],
+)
+def test_pair_tables_and_tables_say_so_when_a_scan_reported_no_rows(block):
+    """A run with nothing to pair, such as a single agent's, has a frame
+    with no columns: it validates and the section says there are no rows."""
+    assert "No rows for this transcript" in _section_html(block, pd.DataFrame())
+
+
 def test_matrix_leaves_an_absent_pair_blank_and_shows_a_recorded_zero():
     """No row for a pair is no data, which must not read as zero."""
     pairs = pd.DataFrame(

@@ -109,8 +109,8 @@ def layer_section(
         nonlocal pending, pending_after
         if pending:
             fragments.append(Markup(embed_section(page, pending)))
-            fragments.extend(pending_after)
-            pending, pending_after = [], []
+        fragments.extend(pending_after)
+        pending, pending_after = [], []
 
     for i, block in enumerate(layer.section or []):
         if isinstance(block, b.Markdown):
@@ -154,6 +154,8 @@ def _viz_block(block, own: pd.DataFrame | None, ctx: SectionContext):
         return [block.fn(ctx)], None
     frame = _block_frame(block, own, ctx)
     if isinstance(block, b.Table):
+        if not len(frame):
+            return [], cards.NO_ROWS
         columns = block.columns or [c for c in frame.columns]
         return [table(Data.from_dataframe(frame[columns]), height=_TABLE_HEIGHT)], None
     if isinstance(block, b.TurnChart):
