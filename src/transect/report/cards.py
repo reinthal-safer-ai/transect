@@ -31,6 +31,8 @@ _LANE_LABEL_WIDTH = 90
 _LANE_STEP = 20
 _LANE_TOP = 34
 _STRIP_CELL = 14
+_UNLABELLED = "no label"
+_UNLABELLED_COLOR = "#8a94a0"
 
 NO_ROWS = Markup('<p class="meta">No rows for this transcript.</p>')
 
@@ -141,8 +143,9 @@ def strip(block: b.Strip, frame: pd.DataFrame) -> Markup:
     """A cell for every row, in lanes, with the plain stretches merged."""
     if not len(frame):
         return NO_ROWS
-    counts = frame[block.label].map(_text).value_counts()
-    colors = _colors(frame[block.label], block.colors)
+    labels = frame[block.label].map(lambda v: _text(v) or _UNLABELLED)
+    counts = labels.value_counts()
+    colors = _colors(labels, {_UNLABELLED: _UNLABELLED_COLOR, **block.colors})
     lanes = sorted(set(frame[block.lane].map(_text)), key=_natural)
     first, last = int(frame[block.at].min()), int(frame[block.at].max())
     unit = (_TIMELINE_WIDTH - _LANE_LABEL_WIDTH - 10) / (last - first + 1)
@@ -152,7 +155,7 @@ def strip(block: b.Strip, frame: pd.DataFrame) -> Markup:
     for lane, rows in ordered.groupby(ordered[block.lane].map(_text), sort=False):
         open_cell: dict[str, Any] | None = None
         for _, row in rows.iterrows():
-            at, label = int(row[block.at]), _text(row[block.label])
+            at, label = int(row[block.at]), _text(row[block.label]) or _UNLABELLED
             href = _text(row[block.href]) if block.href else ""
             if (
                 open_cell is not None

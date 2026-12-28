@@ -138,9 +138,10 @@ class Strip:
     ``at`` is the row's whole-number place in its own lane, such as an
     agent's turn number, so lanes are not aligned in time. ``colors`` maps
     each label to its colour, in legend order; a label it leaves out gets
-    one of its own. ``tip`` is the cell's tooltip. ``href`` holds an
-    in-page link (`card_href`), or nothing. Neighbours with one label and
-    no link are drawn as one cell that names the first and last."""
+    one of its own, and a row with none is drawn grey as "no label".
+    ``tip`` is the cell's tooltip. ``href`` holds an in-page link
+    (`card_href`), or nothing. Neighbours with one label and no link are
+    drawn as one cell that names the first and last."""
 
     lane: str
     at: str

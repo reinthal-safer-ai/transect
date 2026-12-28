@@ -277,6 +277,17 @@ def test_a_card_and_a_strip_can_share_their_colours():
         assert re.search(r"#(?!b3202c)[0-9A-Fa-f]{6}", html)
 
 
+def test_a_strip_draws_a_row_with_no_label_as_such():
+    """A turn nobody labelled is shown and counted, not dropped or coloured
+    like a plain one."""
+    turns = pd.DataFrame(
+        {"agent": ["a"] * 3, "n": [1, 2, 3], "label": ["none", None, float("nan")]}
+    )
+    html = _section_html(Strip(lane="agent", at="n", label="label"), turns)
+    assert "a, 2 to 3: no label" in html
+    assert "none (1)" in html and "no label (2)" in html
+
+
 def test_a_strip_links_only_within_the_page_and_needs_whole_numbers():
     """A link out of the page is dropped, and a fractional place is refused."""
     turns = pd.DataFrame(
