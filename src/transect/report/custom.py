@@ -117,11 +117,13 @@ def layer_section(
             flush_pending()
             fragments.append(_markdown(block, ctx))
             continue
-        if isinstance(block, (b.Cards, b.Matrix, b.Timeline)):
+        if isinstance(block, (b.Cards, b.Matrix, b.Strip, b.Timeline)):
             flush_pending()
             rows = _block_frame(block, frame, ctx)
             if isinstance(block, b.Matrix):
                 fragments.append(cards.matrix(block, rows))
+            elif isinstance(block, b.Strip):
+                fragments.append(cards.strip(block, rows))
             elif isinstance(block, b.Timeline):
                 target = _cards_after(layer, i, block.key)
                 block_id = f"{layer.name}-{ctx.transcript_id}-{target}"

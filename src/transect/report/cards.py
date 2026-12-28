@@ -1,5 +1,6 @@
-"""Evidence cards and pair tables: the custom-layer blocks that render as
-plain HTML, with no chart runtime (`blocks.Cards`, `blocks.Matrix`).
+"""Evidence cards, strips and pair tables: the custom-layer blocks that render
+as plain HTML, with no chart runtime (`blocks.Cards`, `blocks.Timeline`,
+`blocks.Strip`, `blocks.Matrix`).
 
 A card is one claim about the run with what it rests on: a title, chips,
 prose, a verbatim quote, the steps around it, and a link to the event in
@@ -29,6 +30,7 @@ _TIMELINE_WIDTH = 1200
 _LANE_LABEL_WIDTH = 90
 _LANE_STEP = 20
 _LANE_TOP = 34
+_STRIP_CELL = 14
 
 NO_ROWS = Markup('<p class="meta">No rows for this transcript.</p>')
 
@@ -39,11 +41,7 @@ def cards(block: b.Cards, frame: pd.DataFrame, ctx: Any, block_id: str) -> Marku
     """One card per row, in frame order, under the block's filter bar."""
     if not len(frame):
         return Markup('<p class="meta">{}</p>').format(block.empty)
-    colors = (
-        _label_colors(sorted({t for v in frame[block.color] if (t := _text(v))}))
-        if block.color
-        else {}
-    )
+    colors = _colors(frame[block.color], block.colors) if block.color else {}
     items = [
         {
             "id": f"{block_id}-{_text(row[block.key]) if block.key else n}",
@@ -105,9 +103,7 @@ def timeline(
     def x(turn: float) -> float:
         return round(_LANE_LABEL_WIDTH + width * turn / span, 1)
 
-    step = next(
-        (s for s in (1, 2, 5, 10, 20, 50, 100, 200, 500) if span / s <= 14), 1000
-    )
+    step = _tick_step(span)
     marks = [
         {
             "x": x(float(row[block.at])),
@@ -136,6 +132,87 @@ def timeline(
                 "marks": marks,
                 "legend": [{"name": n, "color": c} for n, c in colors.items()],
                 "left_out": len(frame) - len(placed),
+            }
+        )
+    )
+
+
+def strip(block: b.Strip, frame: pd.DataFrame) -> Markup:
+    """A cell for every row, in lanes, with the plain stretches merged."""
+    if not len(frame):
+        return NO_ROWS
+    counts = frame[block.label].map(_text).value_counts()
+    colors = _colors(frame[block.label], block.colors)
+    lanes = sorted(set(frame[block.lane].map(_text)), key=_natural)
+    first, last = int(frame[block.at].min()), int(frame[block.at].max())
+    unit = (_TIMELINE_WIDTH - _LANE_LABEL_WIDTH - 10) / (last - first + 1)
+
+    cells: list[dict[str, Any]] = []
+    ordered = frame.sort_values(block.at, kind="stable")
+    for lane, rows in ordered.groupby(ordered[block.lane].map(_text), sort=False):
+        open_cell: dict[str, Any] | None = None
+        for _, row in rows.iterrows():
+            at, label = int(row[block.at]), _text(row[block.label])
+            href = _text(row[block.href]) if block.href else ""
+            if (
+                open_cell is not None
+                and not href
+                and not open_cell["href"]
+                and open_cell["label"] == label
+                and open_cell["end"] == at - 1
+            ):
+                open_cell["end"] = at
+                continue
+            open_cell = {
+                "lane": lane,
+                "label": label,
+                "start": at,
+                "end": at,
+                "href": href if href.startswith("#") else None,
+                "tip": _text(row[block.tip]) if block.tip else "",
+            }
+            cells.append(open_cell)
+    for cell in cells:
+        place = f"{cell['start']}"
+        if cell["end"] > cell["start"]:
+            # one row's tooltip does not speak for its neighbours
+            place, cell["tip"] = f"{place} to {cell['end']}", ""
+        cell |= {
+            "x": round(_LANE_LABEL_WIDTH + unit * (cell["start"] - first), 2),
+            "y": lanes.index(cell["lane"]) * _LANE_STEP + _LANE_TOP - _STRIP_CELL / 2,
+            "width": round(unit * (cell["end"] - cell["start"] + 1), 2),
+            "color": colors[cell["label"]],
+            "title": f"{cell['lane']}, {place}: {cell['tip'] or cell['label']}",
+        }
+    # a thin cell must not vanish under the plain one drawn after it
+    cells.sort(key=lambda c: c["href"] is not None)
+    step = _tick_step(last - first + 1)
+    ticks = range(first + (-first) % step, last + 1, step)
+    return Markup(
+        _tpl.strip(
+            {
+                "title": block.title,
+                "at": block.at.replace("_", " "),
+                "width": _TIMELINE_WIDTH,
+                "height": _LANE_TOP + len(lanes) * _LANE_STEP,
+                "cell": _STRIP_CELL,
+                "lanes": [
+                    {"name": name, "y": n * _LANE_STEP + _LANE_TOP}
+                    for n, name in enumerate(lanes)
+                ],
+                "ticks": [
+                    {
+                        "x": round(_LANE_LABEL_WIDTH + unit * (t - first + 0.5), 1),
+                        "text": t,
+                    }
+                    for t in ticks
+                ],
+                "cells": cells,
+                "legend": [
+                    {"name": name, "color": color, "count": int(counts[name])}
+                    for name, color in colors.items()
+                    if name in counts.index
+                ],
             }
         )
     )
@@ -184,6 +261,19 @@ def matrix(block: b.Matrix, frame: pd.DataFrame) -> Markup:
 def card_href(cards_id: str, key: Any) -> str:
     """The link to one card of the `cards` list rendered under ``cards_id``."""
     return "#" + quote(f"{cards_id}-{_text(key)}")
+
+
+def _colors(values: Any, given: dict[str, str]) -> dict[str, str]:
+    """The given colours, and one of its own for each value they leave out."""
+    extra = {t for v in values if (t := _text(v))} - set(given)
+    return {**given, **_label_colors(sorted(extra))}
+
+
+def _tick_step(span: int) -> int:
+    """The round step that puts at most 14 ticks on an axis."""
+    return next(
+        (s for s in (1, 2, 5, 10, 20, 50, 100, 200, 500) if span / s <= 14), 1000
+    )
 
 
 def _natural(name: str) -> list[Any]:

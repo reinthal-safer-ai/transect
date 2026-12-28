@@ -609,8 +609,9 @@ Each `Layer` field is one surface, all optional:
   chips plus the spend grouping, and an audit entity block. Besides
   charts, bands and tables, `Cards` lists findings as openable cards
   with their quotes behind filters, `Timeline` places them on the
-  turn axis, and `Matrix` shows a number per pair, such as who read
-  whose notes.
+  turn axis, `Strip` draws a cell for every turn of every agent, the
+  plain ones too, and `Matrix` shows a number per pair, such as who
+  read whose notes.
 
 > [!TIP]
 > The full authoring recipe is the shipped `add-a-layer` skill.

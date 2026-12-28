@@ -1,5 +1,6 @@
 """Typed section blocks: field validation and frame-shape validation."""
 
+import re
 from typing import Any, cast
 
 import pandas as pd
@@ -14,6 +15,7 @@ from transect.report import (
     Markdown,
     Matrix,
     SpanLanes,
+    Strip,
     Table,
     Timeline,
     TurnBand,
@@ -228,3 +230,61 @@ def test_a_timeline_mark_opens_the_card_with_its_key():
     assert href == "#evidence-tr1-1-m1"
     assert f'href="{href}"' in html and f'id="{href[1:]}"' in html
     assert "1 not placed on the turn axis" in html
+
+
+def test_a_strip_draws_every_row_and_merges_only_the_plain_neighbours():
+    """A linked cell stays its own, a gap in the turns ends a merged cell, and
+    the legend counts rows, not cells."""
+    turns = pd.DataFrame(
+        {
+            "agent": ["agent-10", *["agent-2"] * 6],
+            "n": [1, 1, 2, 3, 4, 5, 8],
+            "label": ["none", "none", "none", "done", "done", "none", "none"],
+            "href": [None, None, None, "#c-1", "#c-2", None, None],
+            "tip": [f"tip {i}" for i in range(7)],
+        }
+    )
+    block = Strip(
+        lane="agent", at="n", label="label", colors={"none": "#eee"}, tip="tip",
+        href="href",
+    )  # fmt: skip
+    html = _section_html(block, turns)
+    titles = re.findall(r"<rect.*?<title>(.*?)</title>", html)
+    assert sorted(titles) == [
+        "agent-10, 1: tip 0",
+        "agent-2, 1 to 2: none",
+        "agent-2, 3: tip 3",
+        "agent-2, 4: tip 4",
+        "agent-2, 5: tip 5",
+        "agent-2, 8: tip 6",
+    ]
+    assert html.index(">agent-2<") < html.index(">agent-10<")
+    assert html.count('<a href="#c-') == 2
+    assert "none (5)" in html and "done (2)" in html
+
+
+def test_a_card_and_a_strip_can_share_their_colours():
+    """A label keeps the colour it is given in both blocks, and a label with
+    none gets one of its own."""
+    turns = pd.DataFrame({"agent": ["a", "a"], "n": [1, 2], "label": ["done", "new"]})
+    colors = {"done": "#b3202c"}
+    for block in (
+        Strip(lane="agent", at="n", label="label", colors=colors),
+        Cards(title="label", color="label", colors=colors),
+    ):
+        html = _section_html(block, turns)
+        assert html.count("#b3202c") >= 1
+        assert re.search(r"#(?!b3202c)[0-9A-Fa-f]{6}", html)
+
+
+def test_a_strip_links_only_within_the_page_and_needs_whole_numbers():
+    """A link out of the page is dropped, and a fractional place is refused."""
+    turns = pd.DataFrame(
+        {"agent": ["a"], "n": [1], "label": ["x"], "href": ["https://example.com"]}
+    )
+    block = Strip(lane="agent", at="n", label="label", href="href")
+    assert "example.com" not in _section_html(block, turns)
+    half = turns.assign(n=[1.5])
+    layer = Layer(name="evidence", frame=half, section=[block])
+    with pytest.raises(ValueError, match="must be integers"):
+        validate_section(layer, half)
