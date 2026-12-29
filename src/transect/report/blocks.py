@@ -146,8 +146,10 @@ class Strip:
     each label to its colour, in legend order; a label it leaves out gets
     one of its own, and a row with none is drawn grey as "no label".
     ``tip`` is the cell's tooltip. ``href`` holds an in-page link
-    (`card_href`), or nothing. Neighbours with one label and no link are
-    drawn as one cell that names the first and last."""
+    (`card_href`), or nothing; a linked cell keeps a width that can be seen
+    and hit, over its neighbours when the lane is long, the label latest in
+    ``colors`` on top. Neighbours with one label and no link are drawn as
+    one cell that names the first and last."""
 
     lane: str
     at: str

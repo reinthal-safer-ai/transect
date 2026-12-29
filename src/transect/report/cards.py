@@ -31,6 +31,7 @@ _LANE_LABEL_WIDTH = 90
 _LANE_STEP = 20
 _LANE_TOP = 34
 _STRIP_CELL = 14
+_STRIP_LINKED = 3.0  # the least width of a cell that opens a card
 _UNLABELLED = "no label"
 _UNLABELLED_COLOR = "#8a94a0"
 
@@ -188,8 +189,14 @@ def strip(block: b.Strip, frame: pd.DataFrame) -> Markup:
             "color": colors[cell["label"]],
             "title": f"{cell['lane']}, {place}: {cell['tip'] or cell['label']}",
         }
-    # a thin cell must not vanish under the plain one drawn after it
-    cells.sort(key=lambda c: c["href"] is not None)
+        if cell["href"] and cell["width"] < _STRIP_LINKED:
+            # over many rows a cell is a pixel or less: too thin to see or to hit
+            cell["x"] = round(cell["x"] - (_STRIP_LINKED - cell["width"]) / 2, 2)
+            cell["width"] = _STRIP_LINKED
+    # a thin cell must not vanish under one drawn after it: the linked ones come
+    # last, and among them the labels in the order the layer lists their colours
+    rank = {label: n for n, label in enumerate(block.colors)}
+    cells.sort(key=lambda c: (c["href"] is not None, rank.get(c["label"], -1)))
     step = _tick_step(last - first + 1)
     ticks = range(first + (-first) % step, last + 1, step)
     return Markup(

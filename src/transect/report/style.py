@@ -296,9 +296,8 @@ body.classified {{ padding-top: 30px; padding-bottom: 30px; }}
 .evidence-tick {{ stroke: var(--transect-color-border-subtle); }}
 .evidence-timeline a:hover circle, .evidence-timeline a:focus circle {{
   stroke: var(--transect-color-text); }}
-/* a turn can be under a pixel wide: the outline keeps a linked one findable */
-.evidence-strip a rect {{ stroke: var(--transect-color-text); stroke-width: 0.6; }}
-.evidence-strip a:hover rect, .evidence-strip a:focus rect {{ stroke-width: 2; }}
+.evidence-strip a:hover rect, .evidence-strip a:focus rect {{
+  stroke: var(--transect-color-text); stroke-width: 2; }}
 .pair-table {{ border-collapse: collapse; font-size: 0.8rem; margin: 8px 0; }}
 .pair-table caption {{ text-align: left; padding-bottom: 4px; }}
 .pair-table th {{ font-weight: 500; padding: 3px 6px; text-align: right; }}

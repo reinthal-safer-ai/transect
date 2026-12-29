@@ -307,6 +307,24 @@ def test_a_strip_draws_a_row_with_no_label_as_such():
     assert "none (1)" in html and "no label (2)" in html
 
 
+def test_a_linked_cell_of_a_long_strip_can_be_seen_and_hit():
+    """Over many turns a cell is under a pixel wide: a linked one is widened,
+    and the label latest in ``colors`` is drawn last, on top."""
+    n = 2000
+    turns = pd.DataFrame({"agent": "a", "n": range(n), "label": "none", "href": None})
+    turns.loc[1000, ["label", "href"]] = ["done", "#c-1"]
+    turns.loc[1001, ["label", "href"]] = ["weighed", "#c-2"]
+    colors = {"none": "#eee", "weighed": "#cc0", "done": "#b00"}
+    html = _section_html(
+        Strip(lane="agent", at="n", label="label", colors=colors, href="href"), turns
+    )
+    linked = re.findall(
+        r'<a href="(#c-\d)"><rect x="([\d.]+)".*?width="([\d.]+)"', html
+    )
+    assert [href for href, *_ in linked] == ["#c-2", "#c-1"]
+    assert all(float(width) >= 3 for *_, width in linked)
+
+
 def test_a_strip_links_only_within_the_page_and_needs_whole_numbers():
     """A link out of the page is dropped, and a fractional place is refused."""
     turns = pd.DataFrame(
