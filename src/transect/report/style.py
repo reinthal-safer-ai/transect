@@ -290,6 +290,8 @@ body.classified {{ padding-top: 30px; padding-bottom: 30px; }}
 .evidence-quote {{ margin: 8px 0; padding: 0.3rem 0.8rem; font-size: 0.85rem;
   border-left: 3px solid var(--transect-color-border);
   color: var(--transect-color-text-soft); overflow-wrap: anywhere; }}
+.evidence-passage .prompt-verbatim {{ margin: 0 0 8px; padding-left: 0.8rem;
+  max-height: 16em; overflow: auto; overflow-wrap: anywhere; }}
 .evidence-timeline svg {{ width: 100%; height: auto; font-size: 0.75rem; }}
 .evidence-tick {{ stroke: var(--transect-color-border-subtle); }}
 .evidence-timeline a:hover circle, .evidence-timeline a:focus circle {{

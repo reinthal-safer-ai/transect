@@ -51,6 +51,7 @@ def cards(block: b.Cards, frame: pd.DataFrame, ctx: Any, block_id: str) -> Marku
             "body": _cell(row, block.body),
             "quote": _cell(row, block.quote),
             "context": _cell(row, block.context),
+            "passages": _passages(row[block.passages]) if block.passages else [],
             "turn": _turn(row),
             "color": colors.get(_text(row[block.color])) if block.color else None,
             "chips": [
@@ -295,6 +296,13 @@ def _text(value: Any) -> str:
 
 def _cell(row: pd.Series, column: str | None) -> str | None:
     return (_text(row[column]) or None) if column else None
+
+
+def _passages(value: Any) -> list[dict[str, str]]:
+    """A row's passages; a missing cell has none."""
+    if not isinstance(value, (list, tuple)):
+        return []
+    return [{"title": _text(p["title"]), "text": _text(p["text"])} for p in value]
 
 
 def _turn(row: pd.Series) -> int | None:

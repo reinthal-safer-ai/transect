@@ -168,6 +168,25 @@ def test_cards_render_one_filterable_card_per_row_and_escape_its_text():
     assert "<b>splits" not in html and "&lt;b&gt;splits" in html
 
 
+def test_cards_show_each_passage_under_its_title():
+    """Passages are in sight on the open card, escaped; one with no text shows
+    its title alone, and a row with no passages shows none."""
+    frame = EVIDENCE.assign(
+        passages=[
+            [
+                {"title": "turn 3", "text": "if a < b, stop"},
+                {"title": "turn 4: nothing recorded", "text": None},
+            ],
+            None,
+        ]
+    )
+    html = _section_html(Cards(title="headline", passages="passages"), frame)
+    assert html.count('class="evidence-passage"') == 2
+    assert '<p class="prompt-verbatim">if a &lt; b, stop</p>' in html
+    assert html.count('class="prompt-verbatim"') == 1
+    assert "<b>turn 4: nothing recorded</b>" in html
+
+
 def test_cards_say_so_when_there_is_nothing_to_show():
     """A scan that found nothing has a frame with no columns: the block
     states it rather than failing on the missing ones."""

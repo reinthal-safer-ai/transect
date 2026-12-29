@@ -11,7 +11,8 @@
 {% for c in items %}<details class="event evidence-card" id="{{ c.id }}"{% for v in c.filters %} data-f{{ loop.index0 }}="{{ v }}"{% endfor %}{% if c.color %} style="border-left:4px solid {{ c.color }}"{% endif %}><summary>{{ c.title }} {% for chip in c.chips %}<span class="chip"{% if chip.style %} style="{{ chip.style }}"{% endif %} title="{{ chip.name }}">{{ chip.value }}</span>{% endfor %}{% if c.turn is not none %} <span class="meta">turn {{ c.turn }}</span>{% endif %}</summary>
 {% if c.body %}<p>{{ c.body }}</p>{% endif %}
 {% if c.quote %}<blockquote class="evidence-quote">{{ c.quote }}</blockquote>{% endif %}
-{% for d in c.details %}<p class="meta"><b>{{ d.name }}:</b> {{ d.value }}</p>{% endfor %}
+{% for p in c.passages %}<div class="evidence-passage"><p class="meta"><b>{{ p.title }}</b></p>{% if p.text %}<p class="prompt-verbatim">{{ p.text }}</p>{% endif %}</div>
+{% endfor %}{% for d in c.details %}<p class="meta"><b>{{ d.name }}:</b> {{ d.value }}</p>{% endfor %}
 {% if c.context %}<details class="spawn-item"><summary>the steps around it</summary><p class="prompt-verbatim">{{ c.context }}</p></details>{% endif %}
 {% if c.href %}<p class="meta"><a href="{{ c.href }}" target="_blank">Scout viewer ↗</a></p>{% endif %}
 </details>

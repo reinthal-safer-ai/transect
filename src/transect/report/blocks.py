@@ -70,6 +70,10 @@ class Cards:
     Every field but ``chips``, ``details``, ``filters``, ``start``,
     ``colors``, ``noun`` and ``empty`` names a column. ``quote`` renders as a
     quotation, ``context`` folded, ``details`` as labelled lines;
+    ``passages`` holds a list of ``{"title", "text"}`` per row, longer
+    verbatim text such as an agent's reasoning, each under its title and
+    in sight when the card is open; a passage with no text shows its title
+    alone, so the title can say that nothing was recorded;
     ``color`` tints the card's edge by value, with the colour ``colors``
     gives the value or one of its own; ``event`` holds an event uuid,
     linked when a Scout viewer is running; ``key`` makes the card's
@@ -81,6 +85,7 @@ class Cards:
     body: str | None = None
     quote: str | None = None
     context: str | None = None
+    passages: str | None = None
     chips: list[str] = field(default_factory=list)
     details: list[str] = field(default_factory=list)
     filters: list[str] = field(default_factory=list)
@@ -100,6 +105,7 @@ class Cards:
             self.body,
             self.quote,
             self.context,
+            self.passages,
             self.color,
             self.event,
             self.key,
