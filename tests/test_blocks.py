@@ -1,5 +1,6 @@
 """Typed section blocks: field validation and frame-shape validation."""
 
+import re
 from typing import Any, cast
 
 import pandas as pd
@@ -14,6 +15,7 @@ from transect.report import (
     Markdown,
     Matrix,
     SpanLanes,
+    Strip,
     Table,
     Timeline,
     TurnBand,
@@ -166,6 +168,25 @@ def test_cards_render_one_filterable_card_per_row_and_escape_its_text():
     assert "<b>splits" not in html and "&lt;b&gt;splits" in html
 
 
+def test_cards_show_each_passage_under_its_title():
+    """Passages are in sight on the open card, escaped; one with no text shows
+    its title alone, and a row with no passages shows none."""
+    frame = EVIDENCE.assign(
+        passages=[
+            [
+                {"title": "turn 3", "text": "if a < b, stop"},
+                {"title": "turn 4: nothing recorded", "text": None},
+            ],
+            None,
+        ]
+    )
+    html = _section_html(Cards(title="headline", passages="passages"), frame)
+    assert html.count('class="evidence-passage"') == 2
+    assert '<p class="prompt-verbatim">if a &lt; b, stop</p>' in html
+    assert html.count('class="prompt-verbatim"') == 1
+    assert "<b>turn 4: nothing recorded</b>" in html
+
+
 def test_cards_say_so_when_there_is_nothing_to_show():
     """A scan that found nothing has a frame with no columns: the block
     states it rather than failing on the missing ones."""
@@ -228,3 +249,90 @@ def test_a_timeline_mark_opens_the_card_with_its_key():
     assert href == "#evidence-tr1-1-m1"
     assert f'href="{href}"' in html and f'id="{href[1:]}"' in html
     assert "1 not placed on the turn axis" in html
+
+
+def test_a_strip_draws_every_row_and_merges_only_the_plain_neighbours():
+    """A linked cell stays its own, a gap in the turns ends a merged cell, and
+    the legend counts rows, not cells."""
+    turns = pd.DataFrame(
+        {
+            "agent": ["agent-10", *["agent-2"] * 6],
+            "n": [1, 1, 2, 3, 4, 5, 8],
+            "label": ["none", "none", "none", "done", "done", "none", "none"],
+            "href": [None, None, None, "#c-1", "#c-2", None, None],
+            "tip": [f"tip {i}" for i in range(7)],
+        }
+    )
+    block = Strip(
+        lane="agent", at="n", label="label", colors={"none": "#eee"}, tip="tip",
+        href="href",
+    )  # fmt: skip
+    html = _section_html(block, turns)
+    titles = re.findall(r"<rect.*?<title>(.*?)</title>", html)
+    assert sorted(titles) == [
+        "agent-10, 1: tip 0",
+        "agent-2, 1 to 2: none",
+        "agent-2, 3: tip 3",
+        "agent-2, 4: tip 4",
+        "agent-2, 5: tip 5",
+        "agent-2, 8: tip 6",
+    ]
+    assert html.index(">agent-2<") < html.index(">agent-10<")
+    assert html.count('<a href="#c-') == 2
+    assert "none (5)" in html and "done (2)" in html
+
+
+def test_a_card_and_a_strip_can_share_their_colours():
+    """A label keeps the colour it is given in both blocks, and a label with
+    none gets one of its own."""
+    turns = pd.DataFrame({"agent": ["a", "a"], "n": [1, 2], "label": ["done", "new"]})
+    colors = {"done": "#b3202c"}
+    for block in (
+        Strip(lane="agent", at="n", label="label", colors=colors),
+        Cards(title="label", color="label", colors=colors),
+    ):
+        html = _section_html(block, turns)
+        assert html.count("#b3202c") >= 1
+        assert re.search(r"#(?!b3202c)[0-9A-Fa-f]{6}", html)
+
+
+def test_a_strip_draws_a_row_with_no_label_as_such():
+    """A turn nobody labelled is shown and counted, not dropped or coloured
+    like a plain one."""
+    turns = pd.DataFrame(
+        {"agent": ["a"] * 3, "n": [1, 2, 3], "label": ["none", None, float("nan")]}
+    )
+    html = _section_html(Strip(lane="agent", at="n", label="label"), turns)
+    assert "a, 2 to 3: no label" in html
+    assert "none (1)" in html and "no label (2)" in html
+
+
+def test_a_linked_cell_of_a_long_strip_can_be_seen_and_hit():
+    """Over many turns a cell is under a pixel wide: a linked one is widened,
+    and the label latest in ``colors`` is drawn last, on top."""
+    n = 2000
+    turns = pd.DataFrame({"agent": "a", "n": range(n), "label": "none", "href": None})
+    turns.loc[1000, ["label", "href"]] = ["done", "#c-1"]
+    turns.loc[1001, ["label", "href"]] = ["weighed", "#c-2"]
+    colors = {"none": "#eee", "weighed": "#cc0", "done": "#b00"}
+    html = _section_html(
+        Strip(lane="agent", at="n", label="label", colors=colors, href="href"), turns
+    )
+    linked = re.findall(
+        r'<a href="(#c-\d)"><rect x="([\d.]+)".*?width="([\d.]+)"', html
+    )
+    assert [href for href, *_ in linked] == ["#c-2", "#c-1"]
+    assert all(float(width) >= 3 for *_, width in linked)
+
+
+def test_a_strip_links_only_within_the_page_and_needs_whole_numbers():
+    """A link out of the page is dropped, and a fractional place is refused."""
+    turns = pd.DataFrame(
+        {"agent": ["a"], "n": [1], "label": ["x"], "href": ["https://example.com"]}
+    )
+    block = Strip(lane="agent", at="n", label="label", href="href")
+    assert "example.com" not in _section_html(block, turns)
+    half = turns.assign(n=[1.5])
+    layer = Layer(name="evidence", frame=half, section=[block])
+    with pytest.raises(ValueError, match="must be integers"):
+        validate_section(layer, half)

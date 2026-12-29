@@ -68,10 +68,15 @@ class Cards:
     """One evidence card per row: a claim and what it rests on.
 
     Every field but ``chips``, ``details``, ``filters``, ``start``,
-    ``noun`` and ``empty`` names a column. ``quote`` renders as a
+    ``colors``, ``noun`` and ``empty`` names a column. ``quote`` renders as a
     quotation, ``context`` folded, ``details`` as labelled lines;
-    ``color`` tints the card's edge by value; ``event`` holds an event
-    uuid, linked when a Scout viewer is running; ``key`` makes the card's
+    ``passages`` holds a list of ``{"title", "text"}`` per row, longer
+    verbatim text such as an agent's reasoning, each under its title and
+    in sight when the card is open; a passage with no text shows its title
+    alone, so the title can say that nothing was recorded;
+    ``color`` tints the card's edge by value, with the colour ``colors``
+    gives the value or one of its own; ``event`` holds an event uuid,
+    linked when a Scout viewer is running; ``key`` makes the card's
     anchor id, so another page can link to it. Each ``filters`` column
     gets a select above the cards, set to ``start[column]`` when given.
     A ``turn`` column is shown when the frame has one."""
@@ -80,11 +85,13 @@ class Cards:
     body: str | None = None
     quote: str | None = None
     context: str | None = None
+    passages: str | None = None
     chips: list[str] = field(default_factory=list)
     details: list[str] = field(default_factory=list)
     filters: list[str] = field(default_factory=list)
     start: dict[str, str] = field(default_factory=dict)
     color: str | None = None
+    colors: dict[str, str] = field(default_factory=dict)
     event: str | None = None
     key: str | None = None
     noun: str = "cards"
@@ -98,6 +105,7 @@ class Cards:
             self.body,
             self.quote,
             self.context,
+            self.passages,
             self.color,
             self.event,
             self.key,
@@ -125,6 +133,31 @@ class Timeline:
     label: str
     color: str | None = None
     key: str | None = None
+    frame: pd.DataFrame | None = None
+
+
+@dataclass(frozen=True)
+class Strip:
+    """One lane per ``lane`` value, in natural order, and one cell per row,
+    coloured by its ``label``: a reading of every turn, the plain ones too.
+
+    ``at`` is the row's whole-number place in its own lane, such as an
+    agent's turn number, so lanes are not aligned in time. ``colors`` maps
+    each label to its colour, in legend order; a label it leaves out gets
+    one of its own, and a row with none is drawn grey as "no label".
+    ``tip`` is the cell's tooltip. ``href`` holds an in-page link
+    (`card_href`), or nothing; a linked cell keeps a width that can be seen
+    and hit, over its neighbours when the lane is long, the label latest in
+    ``colors`` on top. Neighbours with one label and no link are drawn as
+    one cell that names the first and last."""
+
+    lane: str
+    at: str
+    label: str
+    colors: dict[str, str] = field(default_factory=dict)
+    tip: str | None = None
+    href: str | None = None
+    title: str = ""
     frame: pd.DataFrame | None = None
 
 
@@ -169,6 +202,7 @@ BLOCK_TYPES = (
     Table,
     Cards,
     Timeline,
+    Strip,
     Matrix,
     Markdown,
     Component,
@@ -229,7 +263,9 @@ def validate_section(
         elif isinstance(block, SpanLanes):
             for column in (block.start, block.end, block.label):
                 _need(frame, column, where)
-        elif isinstance(block, (Cards, Timeline, Matrix, Table)) and not len(frame):
+        elif isinstance(block, (Cards, Timeline, Strip, Matrix, Table)) and not len(
+            frame
+        ):
             continue  # a scan with nothing to report gives a frame with no columns
         elif isinstance(block, Cards):
             for column in block.columns():
@@ -240,6 +276,12 @@ def validate_section(
                     _need(frame, name, where)
             if not pd.api.types.is_numeric_dtype(frame[block.at]):
                 raise ValueError(f"{where}: column {block.at!r} must be numeric")
+        elif isinstance(block, Strip):
+            for name in (block.lane, block.at, block.label, block.tip, block.href):
+                if name:
+                    _need(frame, name, where)
+            if not pd.api.types.is_integer_dtype(frame[block.at]):
+                raise ValueError(f"{where}: column {block.at!r} must be integers")
         elif isinstance(block, Matrix):
             for column in (block.row, block.column, block.value, *block.tips):
                 _need(frame, column, where)

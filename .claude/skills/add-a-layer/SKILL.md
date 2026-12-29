@@ -245,12 +245,13 @@ the shared turn axis where applicable:
 | `SpanLanes(start, end, label)` | one lane per row spanning start..end | the three columns |
 | `EventMarks(label)` | dashed rules at the frame's turns | `turn` |
 | `Table(columns=...)` | sortable table of the frame (scrolls internally) | - |
-| `Cards(title=col, ...)` | one openable card per row: chips, prose, a verbatim quote, the steps around it, a Scout viewer link (`event=` an event uuid column), under a filter bar with counts and a text search | the named columns |
+| `Cards(title=col, ...)` | one openable card per row: chips, prose, a verbatim quote, longer verbatim `passages` such as an agent's reasoning, the steps around it, a Scout viewer link (`event=` an event uuid column), under a filter bar with counts and a text search | the named columns |
 | `Timeline(lane, at, label)` | one lane per value and one mark per row at a turn position (fractional allowed); with `key`, a mark opens the card of that key in the section's next `Cards` | the three columns |
+| `Strip(lane, at, label)` | one lane per value and one cell per row, coloured by its label, so the plain rows show too; `at` is the row's place in its own lane (an agent's turn number), and `href` links a cell to a card (`card_href`) | the three columns, `at` whole numbers |
 | `Matrix(row, column, value)` | a shaded pair table, such as who read whose notes; a pair with no row stays blank | one row per pair |
 | `Component(fn)` | escape hatch: your fn gets a `SectionContext` (transcript_id, the layer's frame slice, n_turns, link) and returns an inspect_viz component | - |
 
-`Cards`, `Timeline` and `Matrix` are plain HTML with no chart runtime.
+`Cards`, `Timeline`, `Strip` and `Matrix` are plain HTML with no chart runtime.
 To cite a card from prose in another section, link to
 `transect.report.card_href(layer, ctx.transcript_id, key)`.
 
